@@ -76,11 +76,14 @@ position for any unsigned binary, including this one.
 
 Worth knowing before you grant it access to your files:
 
-- It **reads** the folders you point it at. Nothing is sent anywhere — there is
-  no network code in the app beyond the installer's WebView2 fetch.
+- It **reads** the folders you point it at. Your files and file names are never
+  sent anywhere. The only network access is the optional download of the
+  photo-search models (see [Photo search](#photo-search)), which you start
+  yourself, from Hugging Face, and which sends nothing about you or your files.
 - It **deletes only what you select and confirm**, to the recycle bin unless
   you explicitly choose otherwise. See [Safety](#safety).
-- It keeps a **hash cache** in your local app data so a rescan is fast.
+- It keeps a **hash cache** in your local app data so a rescan is fast, and —
+  only if you use photo search — a **photo index** next to it.
 - It can ask Windows for a **system restore point** before removing orphans.
 
 ## Layout
@@ -187,6 +190,55 @@ The portable `image` crate handles whatever WIC declines.
 > HEIC support needs the free *HEIF Image Extensions* from the Microsoft Store
 > (plus an HEVC codec, usually preinstalled by the OEM). Without them HEIC
 > files are reported as skipped rather than silently ignored.
+
+## Photo search
+
+The **Search** tab finds photos by what is in them, by the age of the people in
+them, and by who they are — without anything leaving the machine.
+
+```
+description  "kind op de fiets", "birthday cake", "skiing"   →  CLIP
+faces + age  "children 3–12", "no people", "two or more"       →  SCRFD + age model
+who          "all photos of this person"                       →  face fingerprints
+```
+
+How it stays cheap:
+
+- **Local.** Everything runs through ONNX Runtime — on the GPU via DirectML
+  when there is one (about 3× faster to index, same results), otherwise on the
+  CPU. No API, no per-photo cost, no uploads.
+- **Once per photo.** Each photo is turned into a 512-number vector (and one
+  per face), cached under the same file identity as the hash cache. Re-running
+  only touches new or changed photos, and a moved file keeps its entry.
+- **Compact.** Vectors are stored as 16-bit floats: roughly 1 KB per photo plus
+  1 KB per face, so 100,000 photos is about 100–150 MB.
+- **No vector database.** A brute-force dot product over every photo takes tens
+  of milliseconds, so search is a plain scan of memory.
+- **Opt-in downloads.** Nothing ships in the installer. The models are fetched
+  on request and can be removed again from the same screen:
+
+| Feature | Models | Download |
+|---|---|---|
+| Search by description | multilingual CLIP (XLM-RoBERTa text + ViT-B/32 image) | ~1.5 GB |
+| Faces and ages | SCRFD-500M, MobileFaceNet, InsightFace age | ~17 MB |
+
+Things worth knowing:
+
+- **Age is an estimate.** It is typically off by several years, so the filters
+  are bands (baby, child, teen, adult, senior) rather than exact years.
+- **"Who" is similarity, not identity.** Photos are grouped by how much the
+  faces look alike. Nothing is named, and the fingerprints never leave your
+  local app data. Group photos with small or blurred faces are skipped rather
+  than guessed at.
+- **The text model is large.** Loading it takes a few seconds and about 1 GB of
+  memory, so it is loaded on the first search, not at startup.
+- Cloud-only OneDrive files are skipped, as in a normal scan.
+
+The pipeline can be exercised without the app:
+
+```
+cargo run --release -p dupe-core --example ai_probe -- <models-dir> <photo-folder> "kind op de fiets"
+```
 
 ## Orphans
 
@@ -374,6 +426,8 @@ git tag v0.1.0 && git push origin v0.1.0
 - The MFT fast path lists whole volumes, so it is only chosen when every scan
   root is a drive root.
 - Scan settings are not remembered between runs.
+- The text model for searching always runs on the CPU; only indexing uses the
+  GPU.
 - Windows only. Eight source files are `cfg(windows)`-gated; a macOS or Linux
   build would need real work, not a recompile.
 - The released binaries are unsigned. See [Download](#download).

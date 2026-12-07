@@ -27,6 +27,11 @@ kamadak-exif.workspace = true
 
 redb.workspace = true
 trash.workspace = true
+ort = { version = "=2.0.0-rc.15", features = ["directml"] }
+ndarray = "0.17"
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+ureq = { version = "3", default-features = true }
+half = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

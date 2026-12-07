@@ -49,7 +49,7 @@ export interface Progress {
 	foundBytes: number;
 }
 
-export type Tab = 'setup' | 'duplicates' | 'folders' | 'photos' | 'orphans';
+export type Tab = 'setup' | 'duplicates' | 'folders' | 'photos' | 'orphans' | 'search';
 
 function emptyProgress(): Progress {
 	return {

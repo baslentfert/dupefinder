@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 
 	import * as api from '$lib/api';
+	import { ai } from '$lib/ai.svelte';
 	import ActionBar from '$lib/components/ActionBar.svelte';
 	import DuplicatesView from '$lib/components/DuplicatesView.svelte';
 	import FoldersView from '$lib/components/FoldersView.svelte';
@@ -9,6 +10,7 @@
 	import PhotosView from '$lib/components/PhotosView.svelte';
 	import ProgressPanel from '$lib/components/ProgressPanel.svelte';
 	import SaveReport from '$lib/components/SaveReport.svelte';
+	import SearchView from '$lib/components/SearchView.svelte';
 	import SetupView from '$lib/components/SetupView.svelte';
 	import { bytes, count, duration } from '$lib/format';
 	import { store, type Tab } from '$lib/store.svelte';
@@ -35,9 +37,14 @@
 			}
 		});
 
+		const unsubscribeAi = ai.listen();
+
 		// `subscribe` resolves after the listeners are registered, so the
 		// teardown has to wait for it rather than for this callback.
-		return () => void unsubscribe.then((off) => off());
+		return () => {
+			void unsubscribe.then((off) => off());
+			void unsubscribeAi.then((off) => off());
+		};
 	});
 
 	// All three tabs share one scroll container, so without this the photo grid
@@ -72,10 +79,11 @@
 		{ id: 'duplicates', label: 'Duplicates', badge: () => count(store.duplicateTotal) },
 		{ id: 'folders', label: 'Folders', badge: () => count(store.folderTotal) },
 		{ id: 'photos', label: 'Photos', badge: () => count(store.similarTotal) },
-		{ id: 'orphans', label: 'Orphans', badge: () => count(store.orphanTotal) }
+		{ id: 'orphans', label: 'Orphans', badge: () => count(store.orphanTotal) },
+		{ id: 'search', label: 'Search' }
 	];
 
-	const scanning = $derived(store.activity !== 'idle');
+	const scanning = $derived(store.activity !== 'idle' && store.activity !== 'indexing');
 </script>
 
 <div class="app">
@@ -126,7 +134,7 @@
 
 		<button
 			class="primary scan"
-			disabled={scanning || store.scanConfig.roots.length === 0}
+			disabled={store.activity !== 'idle' || store.scanConfig.roots.length === 0}
 			onclick={() => store.startScan()}
 		>
 			{scanning ? 'Scanning…' : 'Start scan'}
@@ -161,6 +169,8 @@
 				<FoldersView />
 			{:else if store.tab === 'photos'}
 				<PhotosView />
+			{:else if store.tab === 'search'}
+				<SearchView />
 			{:else}
 				<OrphansView />
 			{/if}

@@ -21,6 +21,7 @@
 //! even though no two files share a byte.
 
 pub mod actions;
+pub mod ai;
 pub mod cache;
 pub mod config;
 pub mod error;

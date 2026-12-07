@@ -276,7 +276,7 @@ export interface OrphanPage {
 	unavailable: DetectorUnavailable[];
 }
 
-export type Activity = 'idle' | 'scanning' | 'findingOrphans';
+export type Activity = 'idle' | 'scanning' | 'findingOrphans' | 'indexing';
 
 export function defaultScanConfig(): ScanConfig {
 	return {
@@ -309,4 +309,99 @@ export function defaultOrphanConfig(): OrphanConfig {
 		appdataUntouchedDays: 180,
 		ignoreShellMetadata: true
 	};
+}
+
+// ---------------------------------------------------------------------------
+// Photo search, faces and ages
+// ---------------------------------------------------------------------------
+
+export type AiFeature = 'search' | 'faces';
+
+export interface FeatureStatus {
+	feature: AiFeature;
+	installed: boolean;
+	totalBytes: number;
+	missingBytes: number;
+}
+
+export interface LibraryStats {
+	photos: number;
+	withSearch: number;
+	withFaces: number;
+	faces: number;
+}
+
+export interface AiStatus {
+	features: FeatureStatus[];
+	stats: LibraryStats;
+	downloading: boolean;
+}
+
+export interface DownloadEvent {
+	feature: AiFeature;
+	file: string;
+	done: number;
+	total: number;
+}
+
+export interface IndexJob {
+	roots: string[];
+	search: boolean;
+	faces: boolean;
+	gpu: boolean;
+}
+
+export interface IndexSummary {
+	photosSeen: number;
+	analysed: number;
+	alreadyKnown: number;
+	facesFound: number;
+	failed: number;
+	removed: number;
+	elapsedMs: number;
+}
+
+export type IndexEvent =
+	| { kind: 'enumerating'; files: number }
+	| { kind: 'analysing'; done: number; total: number; faces: number; path: string }
+	| { kind: 'finished'; summary: IndexSummary };
+
+export interface SearchRequest {
+	query?: string;
+	minAge?: number;
+	maxAge?: number;
+	minFaces?: number;
+	maxFaces?: number;
+	person?: number;
+	takenFrom?: number;
+	takenTo?: number;
+	offset: number;
+	limit: number;
+}
+
+export interface HitFace {
+	/** Left, top, right, bottom as fractions of the photo. */
+	bbox: [number, number, number, number];
+	age: number;
+}
+
+export interface SearchHit {
+	path: string;
+	score: number;
+	takenAt: number | null;
+	faces: HitFace[];
+}
+
+export interface SearchPage {
+	hits: SearchHit[];
+	total: number;
+}
+
+export interface Person {
+	id: number;
+	photos: number;
+	faces: number;
+	typicalAge: number | null;
+	path: string;
+	bbox: [number, number, number, number];
 }

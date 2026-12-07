@@ -1,5 +1,6 @@
 //! Tauri shell around the [`dupe_core`] engine.
 
+mod ai;
 mod commands;
 mod state;
 mod thumbnails;
@@ -92,6 +93,14 @@ pub fn run() {
             commands::clear_results,
             commands::export_report,
             commands::save_report,
+            ai::ai_status,
+            ai::ai_download,
+            ai::ai_cancel_download,
+            ai::ai_remove_models,
+            ai::ai_clear_index,
+            ai::ai_start_index,
+            ai::ai_search,
+            ai::ai_people,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

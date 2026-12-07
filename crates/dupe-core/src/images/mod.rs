@@ -274,7 +274,7 @@ fn build_clusters(
 /// Read only for images that made it into a cluster: it is the tiebreaker for
 /// "which of these is the original", and paying for it on every image in the
 /// library would not be worth it.
-fn exif_taken_at(path: &Path) -> Option<i64> {
+pub(crate) fn exif_taken_at(path: &Path) -> Option<i64> {
     let file = std::fs::File::open(path).ok()?;
     let mut reader = std::io::BufReader::new(file);
     let exif = exif::Reader::new().read_from_container(&mut reader).ok()?;

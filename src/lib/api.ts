@@ -5,6 +5,14 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 import type {
 	ActionReport,
+	AiFeature,
+	AiStatus,
+	DownloadEvent,
+	IndexEvent,
+	IndexJob,
+	Person,
+	SearchPage,
+	SearchRequest,
 	Activity,
 	DuplicatePage,
 	FolderPage,
@@ -142,6 +150,75 @@ export function saveReport(
 
 export function exportReport(): Promise<unknown> {
 	return invoke('export_report');
+}
+
+export function aiStatus(): Promise<AiStatus> {
+	return invoke('ai_status');
+}
+
+export function aiDownload(feature: AiFeature): Promise<void> {
+	return invoke('ai_download', { feature });
+}
+
+export function aiCancelDownload(): Promise<void> {
+	return invoke('ai_cancel_download');
+}
+
+export function aiRemoveModels(feature: AiFeature): Promise<void> {
+	return invoke('ai_remove_models', { feature });
+}
+
+export function aiClearIndex(): Promise<void> {
+	return invoke('ai_clear_index');
+}
+
+export function aiStartIndex(job: IndexJob): Promise<void> {
+	return invoke('ai_start_index', { job });
+}
+
+export function aiSearch(request: SearchRequest): Promise<SearchPage> {
+	return invoke('ai_search', { request });
+}
+
+export function aiPeople(minPhotos: number): Promise<Person[]> {
+	return invoke('ai_people', { minPhotos });
+}
+
+export interface AiEvents {
+	onDownload?: (event: DownloadEvent) => void;
+	onDownloadFinished?: (payload: { feature: AiFeature; error: string | null }) => void;
+	onIndex?: (event: IndexEvent) => void;
+	onIndexFinished?: () => void;
+	onGpu?: (active: boolean) => void;
+}
+
+export async function subscribeAi(handlers: AiEvents): Promise<UnlistenFn> {
+	const off: UnlistenFn[] = [];
+	if (handlers.onDownload) {
+		const h = handlers.onDownload;
+		off.push(await listen<DownloadEvent>('ai-download', (e) => h(e.payload)));
+	}
+	if (handlers.onDownloadFinished) {
+		const h = handlers.onDownloadFinished;
+		off.push(
+			await listen<{ feature: AiFeature; error: string | null }>('ai-download-finished', (e) =>
+				h(e.payload)
+			)
+		);
+	}
+	if (handlers.onIndex) {
+		const h = handlers.onIndex;
+		off.push(await listen<IndexEvent>('ai-index', (e) => h(e.payload)));
+	}
+	if (handlers.onGpu) {
+		const h = handlers.onGpu;
+		off.push(await listen<boolean>('ai-gpu', (e) => h(e.payload)));
+	}
+	if (handlers.onIndexFinished) {
+		const h = handlers.onIndexFinished;
+		off.push(await listen('ai-index-finished', () => h()));
+	}
+	return () => off.forEach((f) => f());
 }
 
 /** True when a rejected `applyPlan` carried refusals rather than an error. */
